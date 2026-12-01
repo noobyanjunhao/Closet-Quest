@@ -55,8 +55,9 @@ test('the event module tree is isolated from the account app, the private API an
   for(const name of files){
     const source=await readFile(join(root,'event',name),'utf8');
     for(const match of source.matchAll(/from\s+'([^']+)'|import\s+'([^']+)'|import\('([^']+)'\)/g)){const target=match[1]||match[2]||match[3];assert.ok(target.startsWith('./')||['react'].includes(target),`${name} imports ${target}`);}
-    // Only likeness.js may talk to the network, and only to the event's own route.
-    if(name==='likeness.js'){assert.deepEqual([...source.matchAll(/'(\/api\/[^']*)'/g)].map(m=>m[1]),['/api/event/pixel-passport/character']);assert.match(source,/credentials: 'omit'/);assert.doesNotMatch(source,/credentials: '(include|same-origin)'/);}
+    // Only the two consented photo steps may talk to the network, each only to its own event route.
+    const routes={'likeness.js':'/api/event/pixel-passport/character','portrait.js':'/api/event/pixel-passport/portrait'};
+    if(routes[name]){assert.deepEqual([...source.matchAll(/'(\/api\/[^']*)'/g)].map(m=>m[1]),[routes[name]]);assert.match(source,/credentials: 'omit'/);assert.doesNotMatch(source,/credentials: '(include|same-origin)'/);}
     else assert.doesNotMatch(source,/\bfetch\s*\(|fetchImpl|\/api\//,name);
     assert.doesNotMatch(source,/XMLHttpRequest|sendBeacon|WebSocket|EventSource|localStorage|sessionStorage|indexedDB|serviceWorker|document\.cookie|https?:\/\//,name);
   }
