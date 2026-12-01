@@ -3,10 +3,10 @@
 export const eventConfig = Object.freeze({
   enabled: true,
   eventId: 'campus-demo',
-  // Leave both empty until the event name and date are confirmed; the card omits them.
-  displayName: '',
+  // Shown on the card. The date stays empty until it is confirmed; the card omits it.
+  displayName: 'CMU-SV Pitch Night',
   displayDate: '',
   sceneIds: Object.freeze(['coffee-break', 'campus-walk', 'after-talks']),
-  rendererVersion: 'cq-pixel-v2',
+  rendererVersion: 'cq-pixel-v1',
   maxVisitors: 20
 });

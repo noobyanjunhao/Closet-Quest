@@ -1,6 +1,6 @@
 // Pixel Passport: a public, account-free campus activity.
 // This module tree must not import the wardrobe app or write to browser storage.
-// Its only network call is the consented photo step in likeness.js; everything
+// Its only network calls are the consented photo steps (likeness.js, portrait.js); everything
 // else a visitor makes stays in page memory.
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { eventConfig } from './event-config.js';
@@ -13,6 +13,8 @@ import { createPhotoStore, createEventCamera, eventCameraMessage, PHOTO_ACCEPT }
 import { mapPointToSource } from './palette.js';
 import { likenessAvailable, requestCharacter } from './likeness.js';
 import { renderCardBlob, createExportStore, cardFile, canShareFile, shareCard, requestDownload } from './export-card.js';
+import { portraitAvailable, requestPortrait, encodePhoto } from './portrait.js';
+import CardBack, { loadImage } from './Souvenir.jsx';
 import './pixel-passport.css';
 
 const REVEAL_FRAMES = 16, FRAME_MS = 125;
@@ -63,14 +65,14 @@ function Choices({ label, options, value, onPick }) {
   </fieldset>;
 }
 
-function Entry({ state, dispatch, photoFirst }) {
+function Entry({ state, dispatch, photoFirst, souvenir }) {
   const example = useMemo(() => createDefaultSpec({ presetId: 'green-jacket', nickname: 'Pixel Fern', sceneId: 'coffee-break' }), []);
   const cardRef = useRef(null);
   useEffect(() => { drawCard(cardRef.current.getContext('2d'), example, { config: eventConfig }); }, [example]);
   return <main className="cqpp-screen cqpp-entry">
     <Brand/>
     <h1 tabIndex={-1}>Your outfit.<br/>A tiny adventure.</h1>
-    <p className="cqpp-lead">{photoFirst ? 'Snap your outfit and meet your pixel self. Then tweak it and pick your next quest.' : 'Make a playful pixel version of you, keep your outfit, and pick your next quest.'}</p>
+    <p className="cqpp-lead">{souvenir ? 'A souvenir for CMU-SV Pitch Night. Meet your pixel self, change the outfit and the setting, and find an AI fashion sketch of you on the back.' : photoFirst ? 'Snap your outfit and meet your pixel self. Then tweak it and pick your next quest.' : 'Make a playful pixel version of you, keep your outfit, and pick your next quest.'}</p>
     <div className="cqpp-hero" aria-hidden="true">
       <span className="cqpp-spark s1"/><span className="cqpp-spark s2"/><span className="cqpp-spark s3"/>
       <canvas ref={cardRef} className="cqpp-hero-card" width={CARD_W} height={CARD_H}/>
@@ -138,12 +140,13 @@ function CaptureSheet({ camera, photos, onPhoto, onClose, hint, skipLabel = 'Ski
   </div>;
 }
 
-function PhotoStep({ state, dispatch, photos, camera, setPhoto }) {
+function PhotoStep({ state, dispatch, photos, camera, setPhoto, souvenir, onPhoto }) {
   const [agreed, setAgreed] = useState(false), [sheet, setSheet] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const abort = useRef(null), alive = useRef(true), openButton = useRef(null);
   useEffect(() => () => { alive.current = false; abort.current?.abort(); }, []);
   const closeSheet = useCallback(() => { setSheet(false); camera.stop(); openButton.current?.focus(); }, [camera]);
   async function build(handle) {
+    onPhoto?.(handle); // starts the back-side sketch while the pixel character is built
     setPhoto(handle); setSheet(false); setError(''); setBusy(true);
     const controller = new AbortController(); abort.current = controller;
     try {
@@ -157,17 +160,17 @@ function PhotoStep({ state, dispatch, photos, camera, setPhoto }) {
     <h1 tabIndex={-1}>{busy ? 'Building your pixel self…' : 'Start with your look.'}</h1>
     {busy ? <>
       <div className="cqpp-building" role="status" aria-live="polite">
-        <div className="cqpp-building-avatar"><AvatarCanvas spec={state.spec} scale={2} label=""/></div>
+        <div className="cqpp-building-avatar"><AvatarCanvas spec={state.spec} scale={4} label=""/></div>
         <div className="cqpp-loader" aria-hidden="true"><i/><i/><i/><i/><i/></div>
         <p className="cqpp-lead">Matching your outfit, hair and colours. This takes a few seconds.</p>
       </div>
       <button type="button" className="cqpp-btn cqpp-btn-quiet" onClick={byHand}>Skip and build by hand</button>
     </> : <>
-      <p className="cqpp-lead">Take a photo of your outfit and we will draw a pixel character that matches it. You can change every detail afterwards.</p>
+      <p className="cqpp-lead">{souvenir ? 'Take a photo and we will build a pixel character that matches it, which you can restyle and place in a new setting. An AI fashion sketch of you goes on the back of the card.' : 'Take a photo of your outfit and we will draw a pixel character that matches it. You can change every detail afterwards.'}</p>
       {error && <p className="cqpp-alert" role="alert">{error}</p>}
       <label className="cqpp-consent">
         <input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)}/>
-        <span>I agree to send this one photo to Closet Quest and its AI provider, OpenAI, to build my character. It is not saved by Closet Quest and it is not on my card.</span>
+        <span>{souvenir ? 'I agree to send this one photo to Closet Quest and its AI provider, OpenAI, to build my pixel character and to draw a fashion sketch of me for the back of my card. Closet Quest does not save the photo.' : 'I agree to send this one photo to Closet Quest and its AI provider, OpenAI, to build my character. It is not saved by Closet Quest and it is not on my card.'}</span>
       </label>
       <div className="cqpp-actions">
         <button ref={openButton} type="button" className="cqpp-btn cqpp-btn-primary" disabled={!agreed} onClick={() => setSheet(true)}>{error ? 'Try another photo' : 'Use my photo'}</button>
@@ -176,7 +179,7 @@ function PhotoStep({ state, dispatch, photos, camera, setPhoto }) {
       </div>
       <p className="cqpp-hint cqpp-center">Best with your whole outfit in view. No photo needed to finish.</p>
     </>}
-    {sheet && <CaptureSheet camera={camera} photos={photos} onClose={closeSheet} onPhoto={build} skipLabel="Cancel" hint="This photo will be sent to build your character, as you agreed. Stand back so your whole outfit is in view."/>}
+    {sheet && <CaptureSheet camera={camera} photos={photos} onClose={closeSheet} onPhoto={build} skipLabel="Cancel" hint={souvenir ? 'This photo will be sent to build your character and sketch you, as you agreed. Face the camera with your outfit in view.' : 'This photo will be sent to build your character, as you agreed. Stand back so your whole outfit is in view.'}/>}
   </main>;
 }
 
@@ -213,12 +216,6 @@ function PhotoReference({ photo, part, setPart, spec, dispatch, canUndo, onRemov
   </section>;
 }
 
-function Slider({ label, field, spec, edit, ends }) {
-  const [min, max] = manifest.sliders[field], id = `cqpp-slider-${field}`;
-  return <div className="cqpp-field cqpp-slider"><label htmlFor={id}>{label}</label>
-    <div className="cqpp-slider-row"><span aria-hidden="true">{ends[0]}</span><input id={id} type="range" min={min} max={max} step="1" value={spec.appearance[field]} onChange={e => edit(field, Number(e.target.value))}/><span aria-hidden="true">{ends[1]}</span></div></div>;
-}
-
 function Editor({ state, dispatch, photo, photos, camera, setPhoto }) {
   const { spec } = state, [tab, setTab] = useState('top'), [sheet, setSheet] = useState(false), [part, setPart] = useState('top');
   const edit = (field, value) => dispatch({ type: 'edit', field, value });
@@ -231,8 +228,8 @@ function Editor({ state, dispatch, photo, photos, camera, setPhoto }) {
     {state.notice && <p className="cqpp-alert" role="alert">{state.notice}</p>}
     {state.fromPhoto && <p className="cqpp-note" role="status">Built from your photo. It is a playful guess, so change anything you like.</p>}
     <div className="cqpp-stage">
-      <div className="cqpp-stage-avatar" key={`${spec.outfit.topId}${spec.outfit.bottomId}${spec.outfit.shoeId}${spec.appearance.hairId}${spec.appearance.headwearId}${spec.appearance.glasses}${spec.appearance.faceId}${spec.appearance.buildId}${spec.appearance.facialHairId}`}>
-        <AvatarCanvas spec={spec} scale={2} label={`Your pixel character, ${spec.nickname}`}/>
+      <div className="cqpp-stage-avatar" key={`${spec.outfit.topId}${spec.outfit.bottomId}${spec.outfit.shoeId}${spec.appearance.hairId}${spec.appearance.headwearId}${spec.appearance.glasses}`}>
+        <AvatarCanvas spec={spec} scale={4} label={`Your pixel character, ${spec.nickname}`}/>
       </div>
       <span className="cqpp-stage-shadow" aria-hidden="true"/>
       <p className="cqpp-stage-name">{spec.nickname}</p>
@@ -241,8 +238,8 @@ function Editor({ state, dispatch, photo, photos, camera, setPhoto }) {
       ? <PhotoReference photo={photo} part={part} setPart={setPart} spec={spec} dispatch={dispatch} canUndo={Boolean(state.undo)} onRemove={removePhoto}/>
       : <button ref={sheetButton} type="button" className="cqpp-btn" onClick={() => setSheet(true)}>Add outfit photo <small>optional</small></button>}
 
-    <fieldset className="cqpp-field"><legend>Starter looks</legend>
-      <div className="cqpp-presets">{PRESET_SPECS.map(({ preset: p, spec: presetSpec }) => <button key={p.id} type="button" className="cqpp-preset" aria-pressed={spec.outfit.presetId === p.id} aria-label={`${p.label} starter`} onClick={() => edit('presetId', p.id)}>
+    <fieldset className="cqpp-field"><legend>Stylist picks</legend>
+      <div className="cqpp-presets">{PRESET_SPECS.map(({ preset: p, spec: presetSpec }) => <button key={p.id} type="button" className="cqpp-preset" aria-pressed={spec.outfit.presetId === p.id} aria-label={`${p.label} stylist pick`} onClick={() => edit('presetId', p.id)}>
         <AvatarCanvas spec={presetSpec} scale={1} label=""/></button>)}</div>
     </fieldset>
 
@@ -264,21 +261,6 @@ function Editor({ state, dispatch, photo, photos, camera, setPhoto }) {
       <Choices label="Headwear" options={manifest.headwear} value={spec.appearance.headwearId} onPick={v => edit('headwearId', v)}/>
       {spec.appearance.headwearId !== 'none' && <Swatches label="Headwear colour" swatches={manifest.clothingSwatches} value={spec.appearance.headwearColor} onPick={v => edit('headwearColor', v)}/>}
       <Choices label="Glasses" options={[{ id: 'on', label: 'Glasses' }, { id: 'off', label: 'No glasses' }]} value={spec.appearance.glasses ? 'on' : 'off'} onPick={v => edit('glasses', v === 'on')}/>
-    </details>
-
-    <details className="cqpp-details">
-      <summary>Face and build <small>fine-tune the likeness</small></summary>
-      <Choices label="Face shape" options={manifest.faces} value={spec.appearance.faceId} onPick={v => edit('faceId', v)}/>
-      <Slider label="Head width" field="headWidth" spec={spec} edit={edit} ends={['Narrow', 'Wide']}/>
-      <Slider label="Jaw" field="jaw" spec={spec} edit={edit} ends={['Pointed', 'Broad']}/>
-      <Choices label="Eyes" options={manifest.eyes} value={spec.appearance.eyeId} onPick={v => edit('eyeId', v)}/>
-      <Swatches label="Eye colour" swatches={manifest.eyeSwatches} value={spec.appearance.eyeColor} onPick={v => edit('eyeColor', v)}/>
-      <Slider label="Eye spacing" field="eyeGap" spec={spec} edit={edit} ends={['Close', 'Wide']}/>
-      <Choices label="Eyebrows" options={manifest.brows} value={spec.appearance.browId} onPick={v => edit('browId', v)}/>
-      <Choices label="Nose" options={manifest.noses} value={spec.appearance.noseId} onPick={v => edit('noseId', v)}/>
-      <Choices label="Mouth" options={manifest.mouths} value={spec.appearance.mouthId} onPick={v => edit('mouthId', v)}/>
-      <Choices label="Facial hair" options={manifest.facialHair} value={spec.appearance.facialHairId} onPick={v => edit('facialHairId', v)}/>
-      <Choices label="Build" options={manifest.builds} value={spec.appearance.buildId} onPick={v => edit('buildId', v)}/>
     </details>
 
     <div className="cqpp-actions">
@@ -303,10 +285,11 @@ function ScenePicker({ state, dispatch }) {
   </main>;
 }
 
-function Result({ state, dispatch, exports, reduced, onStartOver }) {
+function Result({ state, dispatch, exports, reduced, onStartOver, back, onRetryBack }) {
   const { spec } = state, scene = resolveScene(spec);
   const canvasRef = useRef(null), [playing, setPlaying] = useState(false), [run, setRun] = useState(0);
   const [ready, setReady] = useState(null), [exportError, setExportError] = useState(''), [status, setStatus] = useState(''), [confirm, setConfirm] = useState(false);
+  const hasBack = back && back.status !== 'idle', [side, setSide] = useState('front'), front = !hasBack || side === 'front';
 
   // Reveal: play roughly two seconds once, then rest on the static hero pose.
   useEffect(() => {
@@ -338,6 +321,12 @@ function Result({ state, dispatch, exports, reduced, onStartOver }) {
     <Brand/><Steps current={2}/>
     <h1 tabIndex={-1}>Side quest unlocked.</h1>
     <p className="cqpp-lead">{TAGLINE} Your souvenir is ready.</p>
+    {hasBack && <div className="cqpp-souvenir-flip" role="group" aria-label="Card side">
+      <button type="button" className="cqpp-chip" aria-pressed={front} onClick={() => setSide('front')}>Front · Pixel</button>
+      <button type="button" className="cqpp-chip" aria-pressed={!front} onClick={() => setSide('back')}>Back · Fashion sketch{back.status === 'pending' ? ' …' : ''}</button>
+    </div>}
+    {hasBack && !front && <CardBack back={back} nickname={spec.nickname} onRetry={onRetryBack}/>}
+    <div hidden={!front}>
     <div className={`cqpp-card-wrap${playing ? ' is-playing' : ''}`} key={run}>
       {!reduced && <div className="cqpp-confetti" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ '--i': i }}/>)}</div>}
       <canvas ref={canvasRef} className="cqpp-card" width={CARD_W} height={CARD_H} role="img" aria-label={`Souvenir card. ${spec.nickname} at ${scene.label}. ${scene.caption}`}/>
@@ -347,10 +336,11 @@ function Result({ state, dispatch, exports, reduced, onStartOver }) {
       <button type="button" className="cqpp-btn cqpp-btn-small" aria-pressed={!reduced} onClick={() => dispatch({ type: 'edit', field: 'motion', value: reduced ? 'full' : 'reduced' })}>Motion {reduced ? 'off' : 'on'}</button>
     </div>
     <div className="cqpp-actions">
-      <button type="button" className="cqpp-btn cqpp-btn-primary" disabled={!ready} onClick={save}>{ready || exportError ? 'Save my card' : 'Preparing your card…'}</button>
+      <button type="button" className="cqpp-btn cqpp-btn-primary" disabled={!ready} onClick={save}>{ready || exportError ? (hasBack ? 'Save the front' : 'Save my card') : 'Preparing your card…'}</button>
       {shareable && <button type="button" className="cqpp-btn" onClick={share}>Share…</button>}
       {ready && <a className="cqpp-link" href={ready.url} target="_blank" rel="noopener">Open image</a>}
       <p className="cqpp-hint cqpp-center" role="status" aria-live="polite">{exportError || status || 'Your card stays private. It is saved only if you save it.'}</p>
+    </div>
     </div>
     <fieldset className="cqpp-field"><legend>Choose another scene</legend>
       <div className="cqpp-chips">{manifest.scenes.map(s => <button key={s.id} type="button" className="cqpp-chip" aria-pressed={s.id === spec.sceneId} onClick={() => dispatch({ type: 'scene', sceneId: s.id })}>{s.label}</button>)}</div>
@@ -379,19 +369,31 @@ export function PixelPassport() {
   // Ask once whether the photo step is switched on. If not, the hand-built flow is used.
   const [photoFirst, setPhotoFirst] = useState(false);
   useEffect(() => { let active = true; likenessAvailable().then(ok => { if (active) setPhotoFirst(ok); }); return () => { active = false; }; }, []);
+  // Back of the card: one AI fashion sketch, started as soon as the consented photo is chosen.
+  const [portrait, setPortrait] = useState(false), [back, setBack] = useState({ status: 'idle', image: null, error: '' }), backAbort = useRef(null);
+  useEffect(() => { let active = true; portraitAvailable().then(ok => { if (active) setPortrait(ok); }); return () => { active = false; backAbort.current?.abort(); }; }, []);
+  const drawBack = useCallback(async handle => {
+    if (!portrait || !handle) return;
+    backAbort.current?.abort(); const controller = new AbortController(); backAbort.current = controller;
+    setBack({ status: 'pending', image: null, error: '' });
+    try {
+      const drawing = await requestPortrait(await encodePhoto(handle), {}, { signal: controller.signal }), image = await loadImage(drawing.url);
+      if (!controller.signal.aborted) setBack({ status: 'ready', image, error: '' });
+    } catch (e) { if (!controller.signal.aborted) setBack({ status: 'failed', image: null, error: e.message }); }
+  }, [portrait]);
   // Leaving the route releases the camera, the photo reference and the export.
   useEffect(() => () => { camera.stop(); photos.dispose(); exports.dispose(); }, [camera, photos, exports]);
   useEffect(() => { const previous = document.title; document.title = 'Pixel Passport · Closet Quest'; return () => { document.title = previous; }; }, []);
   const firstScreen = useRef(true);
   useEffect(() => { if (firstScreen.current) { firstScreen.current = false; return; } rootRef.current?.scrollTo?.(0, 0); rootRef.current?.querySelector('h1')?.focus?.({ preventScroll: true }); }, [state.screen]);
   // Clears event resources only. Account, wardrobe and browser storage are never touched.
-  const startOver = useCallback(() => { camera.stop(); photos.dispose(); exports.dispose(); setPhoto(null); dispatch({ type: 'reset' }); }, [camera, photos, exports]);
+  const startOver = useCallback(() => { camera.stop(); photos.dispose(); exports.dispose(); setPhoto(null); backAbort.current?.abort(); setBack({ status: 'idle', image: null, error: '' }); dispatch({ type: 'reset' }); }, [camera, photos, exports]);
   return <div className="cqpp" ref={rootRef} data-motion={reduced ? 'reduced' : 'full'} data-screen={state.screen}>
-    {state.screen === 'entry' && <Entry state={state} dispatch={dispatch} photoFirst={photoFirst}/>}
-    {state.screen === 'photo' && <PhotoStep state={state} dispatch={dispatch} photos={photos} camera={camera} setPhoto={setPhoto}/>}
+    {state.screen === 'entry' && <Entry state={state} dispatch={dispatch} photoFirst={photoFirst} souvenir={photoFirst && portrait}/>}
+    {state.screen === 'photo' && <PhotoStep state={state} dispatch={dispatch} photos={photos} camera={camera} setPhoto={setPhoto} souvenir={portrait} onPhoto={drawBack}/>}
     {state.screen === 'edit' && <Editor state={state} dispatch={dispatch} photo={photo} photos={photos} camera={camera} setPhoto={setPhoto}/>}
     {state.screen === 'scene' && <ScenePicker state={state} dispatch={dispatch}/>}
-    {state.screen === 'result' && <Result state={state} dispatch={dispatch} exports={exports} reduced={reduced} onStartOver={startOver}/>}
+    {state.screen === 'result' && <Result state={state} dispatch={dispatch} exports={exports} reduced={reduced} onStartOver={startOver} back={back} onRetryBack={photo ? () => drawBack(photo) : null}/>}
   </div>;
 }
 
