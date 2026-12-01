@@ -159,19 +159,13 @@
 .cqpp-slider-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; font: 400 .75rem/1 var(--mono); }
 .cqpp-slider-row input { width: 100%; min-height: 44px; accent-color: var(--ink); }
 
-/* AI-drawn two-sided souvenir */
+/* Card back: AI fashion sketch */
 .cqpp-souvenir-card { position: relative; width: min(100%, 360px); margin: 6px auto 12px; }
 .cqpp-souvenir-face { display: block; width: 100%; height: auto; border: 3px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); background: #FFFDF6; animation: cqpp-souvenir-in .45s cubic-bezier(.2,.9,.3,1.15) both; }
 .cqpp-souvenir-face[hidden] { display: none; }
 .cqpp-souvenir-card.is-busy .cqpp-souvenir-face { filter: saturate(.4) brightness(.92); }
 .cqpp-souvenir-veil { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; font: 700 .8125rem/1.2 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink); background: rgba(255,253,246,.55); }
 .cqpp-souvenir-flip { display: flex; gap: 8px; justify-content: center; margin-bottom: 14px; }
-.cqpp-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.cqpp-chip { min-height: 44px; padding: 8px 14px; border: 2px solid var(--ink); background: #FFFDF6; color: var(--ink); font: 700 .8125rem/1.1 var(--mono); letter-spacing: .04em; cursor: pointer; }
-.cqpp-chip.is-on { background: var(--ink); color: #FFFDF6; }
-.cqpp-chip:disabled { opacity: .5; cursor: default; }
-.cqpp-chip:focus-visible { outline: 3px solid #D4573F; outline-offset: 2px; }
-.cqpp-souvenir h2.cqpp-label { margin: 0 0 8px; font: 700 .8125rem/1.2 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink); }
 @keyframes cqpp-souvenir-in { from { opacity: 0; transform: rotateY(70deg) scale(.96); } to { opacity: 1; transform: none; } }
 .cqpp[data-motion="reduced"] .cqpp-souvenir-face { animation: none; }
 @media (prefers-reduced-motion: reduce) { .cqpp-souvenir-face { animation: none; } }

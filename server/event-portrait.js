@@ -6,7 +6,7 @@
 import { fail, normalizeJpeg, readBody } from './event-avatar.js';
 
 export const EVENT_PORTRAIT_PATH = '/api/event/pixel-passport/portrait';
-export const EVENT_PORTRAIT_LIMITS = Object.freeze({ maxBodyBytes: 700_000, maxImageBytes: 500_000, maxSide: 768, maxCalls: 80, perVisitor: 12, concurrency: 2, timeoutMs: 90_000 });
+export const EVENT_PORTRAIT_LIMITS = Object.freeze({ maxBodyBytes: 700_000, maxImageBytes: 500_000, maxSide: 768, maxCalls: 80, perVisitor: 6, concurrency: 2, timeoutMs: 90_000 });
 export const PORTRAIT_MODEL = 'gpt-image-2.6-flare';
 const BASE = 'Draw a brand-new illustrated character of the person in this photo. Do not trace, filter or paste the photo: redraw everything from scratch. Keep the likeness so friends would recognise them: face shape, hairstyle and hair colour, skin tone, eyebrows, eye shape, glasses, facial hair and their expression. Show the whole figure from head to shoes, standing, facing the viewer, centred, with a little space above the head and below the feet. No text, no logos, no frame, no extra people.';
 // Each option is a fixed sentence. Visitors pick an id; they never write prompt text.

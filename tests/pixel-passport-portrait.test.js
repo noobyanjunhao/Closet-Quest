@@ -22,9 +22,9 @@ test('portrait endpoint needs consent, listed options and the same origin, and s
   assert.equal((await call(p,{origin:'https://evil.example',body:{consent:true,style:'pixel',image:'QUJD'}})).status,403);
   assert.equal(p.stats().calls,0,'rejected requests spend nothing');
   const done=await call(p,{body:{consent:true,style:'fashion',outfit:'pitch',scene:'stage',image:'QUJD'}});
-  assert.equal(done.status,200);assert.deepEqual(done.body,{image:'QUJD',style:'fashion',outfit:'pitch',scene:'stage',left:11});assert.deepEqual(seen.at(-1),['fashion','pitch','stage']);
-  const plain=await call(p,{body:{consent:true,style:'pixel',image:'QUJD'}});assert.deepEqual(seen.at(-1),['pixel','original','studio']);assert.equal(plain.body.left,10);
-  const info=(await call(p,{method:'GET'})).body;assert.deepEqual(info.styles,['pixel','fashion']);assert.equal(info.outfits[0].label,'As in my photo');assert.equal(info.scenes.length,5);assert.equal(info.perVisitor,12);
+  assert.equal(done.status,200);assert.deepEqual(done.body,{image:'QUJD',style:'fashion',outfit:'pitch',scene:'stage',left:5});assert.deepEqual(seen.at(-1),['fashion','pitch','stage']);
+  const plain=await call(p,{body:{consent:true,style:'pixel',image:'QUJD'}});assert.deepEqual(seen.at(-1),['pixel','original','studio']);assert.equal(plain.body.left,4);
+  const info=(await call(p,{method:'GET'})).body;assert.deepEqual(info.styles,['pixel','fashion']);assert.equal(info.outfits[0].label,'As in my photo');assert.equal(info.scenes.length,5);assert.equal(info.perVisitor,6);
 });
 test('portrait spending is capped per visitor and overall, and failures still count',async()=>{
   const p=createEventPortrait({env,limits:{maxCalls:3,perVisitor:2},normalize:async i=>i,generate:async()=>{throw new Error('provider down');}});
