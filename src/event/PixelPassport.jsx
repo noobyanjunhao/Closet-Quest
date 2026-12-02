@@ -18,7 +18,6 @@ import CardBack, { loadImage } from './Souvenir.jsx';
 import './pixel-passport.css';
 
 const REVEAL_FRAMES = 16, FRAME_MS = 125;
-const PRESET_SPECS = manifest.presets.map(preset => ({ preset, spec: createDefaultSpec({ presetId: preset.id }) }));
 
 function useSystemReducedMotion() {
   const query = useMemo(() => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null), []);
@@ -226,7 +225,7 @@ function Editor({ state, dispatch, photo, photos, camera, setPhoto }) {
     <Brand/><Steps current={0}/>
     <h1 tabIndex={-1}>Make it feel like you.</h1>
     {state.notice && <p className="cqpp-alert" role="alert">{state.notice}</p>}
-    {state.fromPhoto && <p className="cqpp-note" role="status">Built from your photo. It is a playful guess, so change anything you like.</p>}
+    {state.fromPhoto && <p className="cqpp-note" role="status">Built from your photo: the AI picked your skin tone and the clothes you are wearing. Change the outfit below to try a new look.</p>}
     <div className="cqpp-stage">
       <div className="cqpp-stage-avatar" key={`${spec.outfit.topId}${spec.outfit.bottomId}${spec.outfit.shoeId}${spec.appearance.hairId}${spec.appearance.headwearId}${spec.appearance.glasses}`}>
         <AvatarCanvas spec={spec} scale={4} label={`Your pixel character, ${spec.nickname}`}/>
@@ -237,12 +236,6 @@ function Editor({ state, dispatch, photo, photos, camera, setPhoto }) {
     {photo
       ? <PhotoReference photo={photo} part={part} setPart={setPart} spec={spec} dispatch={dispatch} canUndo={Boolean(state.undo)} onRemove={removePhoto}/>
       : <button ref={sheetButton} type="button" className="cqpp-btn" onClick={() => setSheet(true)}>Add outfit photo <small>optional</small></button>}
-
-    <fieldset className="cqpp-field"><legend>Stylist picks</legend>
-      <div className="cqpp-presets">{PRESET_SPECS.map(({ preset: p, spec: presetSpec }) => <button key={p.id} type="button" className="cqpp-preset" aria-pressed={spec.outfit.presetId === p.id} aria-label={`${p.label} stylist pick`} onClick={() => edit('presetId', p.id)}>
-        <AvatarCanvas spec={presetSpec} scale={1} label=""/></button>)}</div>
-    </fieldset>
-
     <div className="cqpp-tabs" role="tablist" aria-label="Outfit">
       {[['top', 'Top'], ['bottom', 'Bottom'], ['shoes', 'Shoes']].map(([id, label]) => <button key={id} type="button" role="tab" id={`cqpp-tab-${id}`} aria-selected={tab === id} aria-controls="cqpp-tabpanel" className="cqpp-tab" onClick={() => { setTab(id); setPart(id); }}>{label}</button>)}
     </div>
@@ -257,7 +250,8 @@ function Editor({ state, dispatch, photo, photos, camera, setPhoto }) {
       <summary>Hair, skin and extras</summary>
       <Choices label="Hair" options={manifest.hair} value={spec.appearance.hairId} onPick={v => edit('hairId', v)}/>
       <Swatches label="Hair colour" swatches={manifest.hairSwatches} value={spec.appearance.hairColor} onPick={v => edit('hairColor', v)}/>
-      <Swatches label="Skin tone" swatches={manifest.skinSwatches} value={spec.appearance.skinColor} onPick={v => edit('skinColor', v)}/>
+      {/* A character built from a photo keeps the skin tone the AI read; only hand-built characters choose one. */}
+      {!state.fromPhoto && <Swatches label="Skin tone" swatches={manifest.skinSwatches} value={spec.appearance.skinColor} onPick={v => edit('skinColor', v)}/>}
       <Choices label="Headwear" options={manifest.headwear} value={spec.appearance.headwearId} onPick={v => edit('headwearId', v)}/>
       {spec.appearance.headwearId !== 'none' && <Swatches label="Headwear colour" swatches={manifest.clothingSwatches} value={spec.appearance.headwearColor} onPick={v => edit('headwearColor', v)}/>}
       <Choices label="Glasses" options={[{ id: 'on', label: 'Glasses' }, { id: 'off', label: 'No glasses' }]} value={spec.appearance.glasses ? 'on' : 'off'} onPick={v => edit('glasses', v === 'on')}/>
